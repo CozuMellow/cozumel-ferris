@@ -5,7 +5,7 @@
   y https://winjet.mx/tarifas/ (tarifas).
 - Ultramar: horario transcrito de la imagen oficial de su página; se revisa a diario que la imagen
   no haya cambiado (si cambió, queda "por confirmar" y se avisa).
-- Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar). Sus páginas
+- Xcaret Xailing: horario transcrito a mano de su página (captura de dic 2026). Sus páginas
   (xcaret.com y xailing.com, con Akamai) bloquean las lecturas automáticas desde servidores.
   Cozumel 6:30 a 20:30 y Playa del Carmen 7:30 a 21:30, cada hora (revisado dic 2026).
 
@@ -31,24 +31,24 @@ URL_WINJET_TARIFAS = "https://winjet.mx/tarifas/"
 URL_ULTRAMAR = "https://www.ultramarferry.com/es"
 URL_ULTRAMAR_TARIFAS = "https://www.ultramarferry.com/es/tarifas"
 ULTRAMAR = {
-    "imagen_sha256": "1317ef2338353cd20bd22dd85cd2594f9fbf0b3489d6176930f057ea68c3816f",
+    "imagen_sha256": "12ba652fe1263b13aa4281b5dca6b702ae644c7876cf36ccc0ab5b00622482d2",  # img/slider/CZ.jpg,
     "mes": "2026-12",
     "cz": ["08:00", "09:00", "10:00", "12:00", "14:00", "14:30", "16:00", "18:00", "20:00"],
     "pdc": ["09:00", "10:00", "11:00", "13:00", "15:00", "15:30", "17:00", "19:00", "21:00"],
     # Tarifas de la misma imagen (pesos): [es, en, sencillo, redondo]; san = derecho de saneamiento (no incluido).
     "tar": [["Primera clase", "First class", 450, 900],
             ["Regular · adulto", "Regular · adult", 420, 840],
-            ["Regular · niño", "Regular · child", 357, 714],
-            ["Residente Q. Roo · adulto", "Q. Roo resident · adult", 190, 380],
-            ["Residente Q. Roo · niño", "Q. Roo resident · child", 120, 240]],
+            ["Regular · niño", "Regular · child", 340, 680],
+            ["Residente Q. Roo · adulto", "Q. Roo resident · adult", 250, 500],
+            ["Residente Q. Roo · niño", "Q. Roo resident · child", 150, 300]],
     "san": 24.37,
 }
 
 REFERENCIA = [
     {"n": "Ultramar", "c": "#ff4fa3", "d": 40, "u": "https://www.ultramarferry.com/es", "ok": 0,
      "cz": ULTRAMAR["cz"], "pdc": ULTRAMAR["pdc"]},
-    {"n": "Xcaret Xailing", "c": "#ffd84a", "d": 45, "u": "https://www.xcaret.com/es/xailing/ferry-cozumel/", "ok": 0,
-     # Cada hora a la media: 15 salidas por lado (Viator, válido abr 2026 - nov 2027, y la página de horarios de Xailing).
+    {"n": "Xcaret Xailing", "c": "#ffd84a", "d": 45, "u": "https://www.xcaret.com/es/xailing/ferry-cozumel/", "ok": 1, "fecha": "2026-12",
+     # Cada hora a la media: 15 salidas por lado. Confirmado con captura de xailing.com/es/rutas-horarios (dic 2026).
      "cz": ["%02d:30" % h for h in range(6, 21)], "pdc": ["%02d:30" % h for h in range(7, 22)]},
     {"n": "Winjet", "c": "#2de2e6", "d": 40, "u": "https://winjet.mx/horarios/", "ok": 0,
      "cz": ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00", "21:00"],
@@ -113,26 +113,25 @@ def leer_winjet_tarifas():
                     return v
         raise ValueError("no encontré los precios después de " + lineas[i])
 
-    a = buscar("ADULTO TAQUILLA", 0)
-    w = buscar("ADULTO WEB", a)
-    n = buscar("MENOR", w)
-    q = buscar("PLAN QUINTANA ROO", n)
-    qa = buscar("ADULTO", q)
-    qn = buscar("MENOR", qa)
-    d = buscar("DISCAPACITADOS", qn)
-    filas = [["Adulto en taquilla", "Adult, ticket office"] + par(a),
-             ["Adulto en línea", "Adult, online"] + par(w),
-             ["Niño (6 a 11 años)", "Child (6–11)"] + par(n),
-             ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(qa),
-             ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(qn),
-             ["♿ / INAPAM", "♿ / INAPAM"] + par(d)]
-    try:  # Plan Local (residentes de Cozumel)
-        pl = buscar("PLAN LOCAL", qn)
-        pla = buscar("ADULTO", pl)
-        filas += [["Plan Local · adulto", "Local plan · adult"] + par(pla),
-                  ["Plan Local · niño", "Local plan · child"] + par(buscar("MENOR", pla))]
-    except ValueError:
-        pass
+    # Tarjetas de la página (dic 2026): Tarifas Regulares, Plan Quintana Roo, Plan Local, Discapacitados, INAPAM.
+    r = buscar("TARIFAS REGULARES", 0)
+    fin = buscar("SANEAMIENTO (DSA)", r)
+    ra = buscar("ADULTO", r)
+    q = buscar("PLAN QUINTANA ROO", ra)
+    pl = buscar("PLAN LOCAL", q)
+    pla = buscar("ADULTO", pl)
+    d = buscar("DISCAPACITADOS", pla)
+    ina = buscar("INAPAM", d)
+    if ina > fin:
+        raise ValueError("las tarjetas de tarifas no están en el orden esperado")
+    filas = [["Adulto", "Adult"] + par(ra),
+             ["Niño", "Child"] + par(buscar("MENOR", ra)),
+             ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(buscar("ADULTO", q)),
+             ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(buscar("MENOR", buscar("ADULTO", q))),
+             ["Plan Local · adulto", "Local plan · adult"] + par(pla),
+             ["Plan Local · niño", "Local plan · child"] + par(buscar("MENOR", pla)),
+             ["♿ Discapacidad", "♿ Disability"] + par(d),
+             ["INAPAM", "INAPAM (Mexican seniors)"] + par(ina)]
     for f in filas:
         if not (20 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
             raise ValueError(f"precio raro en Winjet: {f}")
@@ -187,9 +186,9 @@ def descargar_bytes(url):
 def revisar_ultramar():
     """True si la imagen de horarios Playa del Carmen - Cozumel sigue siendo la transcrita."""
     s = descargar(URL_ULTRAMAR)
-    imgs = sorted(set(re.findall(r'src="([^"]*/img/slider/HORARIOS[^"]*\.(?:jpe?g|png|webp))"', s, re.I)))
+    imgs = sorted(set(re.findall(r'src="([^"]*/img/slider/[^"]*\.(?:jpe?g|png|webp))"', s, re.I)))
     if not imgs:
-        raise ValueError("no encontré las imágenes de horarios en la página")
+        raise ValueError("no encontré las imágenes del carrusel en la página")
     for u in imgs:
         u = urllib.parse.quote(u, safe=":/%")
         if hashlib.sha256(descargar_bytes(u)).hexdigest() == ULTRAMAR["imagen_sha256"]:
@@ -228,7 +227,7 @@ def generar(previo=None):
         filas, san = leer_winjet_tarifas()
         w = next(o for o in ops if o["n"] == "Winjet")
         w.update({"tar": filas, "san": san})
-        print(f"Winjet tarifas: adulto en taquilla ${filas[0][2]}, saneamiento {san}")
+        print(f"Winjet tarifas: adulto ${filas[0][2]}, saneamiento {san}")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Winjet tarifas: {e}; se conservan las anteriores")
     return {"ops": ops}
