@@ -211,8 +211,11 @@ def generar(previo=None):
             print("AVISO Ultramar: cambió la imagen de horarios; hay que transcribir la nueva (queda 'por confirmar')")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Ultramar: {e}; queda 'por confirmar'")
-    try:  # las tarifas de su página de tarifas (incluye Plan Local); si falla, las de la imagen
+    try:  # página de tarifas (incluye Plan Local e INAPAM), con los precios de la imagen encima si sigue vigente
         u["tar"] = leer_ultramar_tarifas()
+        if u.get("ok"):  # la imagen oficial vigente manda: sus precios reemplazan los de la página de tarifas
+            img = {f[0]: f for f in ULTRAMAR["tar"]}
+            u["tar"] = [img.get(f[0], f) for f in u["tar"]]
         print(f"Ultramar tarifas: regular ${u['tar'][1][2]}, Plan Local ${u['tar'][5][2]}")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Ultramar tarifas: {e}; se usan las de la imagen si sigue vigente")
