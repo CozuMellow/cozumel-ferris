@@ -5,8 +5,9 @@
   y https://winjet.mx/tarifas/ (tarifas).
 - Ultramar: horario transcrito de la imagen oficial de su página; se revisa a diario que la imagen
   no haya cambiado (si cambió, queda "por confirmar" y se avisa).
-- Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar). Su página bloquea
-  las lecturas automáticas desde servidores, así que no se puede leer.
+- Xcaret Xailing: horarios de referencia escritos abajo (ok: 0 = por confirmar). Sus páginas
+  (xcaret.com y xailing.com, con Akamai) bloquean las lecturas automáticas desde servidores.
+  Cozumel 6:30 a 20:30 y Playa del Carmen 7:30 a 21:30, cada hora (revisado dic 2026).
 
 Si la página de Winjet falla o cambia de formato, se conservan los horarios de Winjet de la
 versión anterior (o los de referencia).
@@ -47,7 +48,8 @@ REFERENCIA = [
     {"n": "Ultramar", "c": "#ff4fa3", "d": 40, "u": "https://www.ultramarferry.com/es", "ok": 0,
      "cz": ULTRAMAR["cz"], "pdc": ULTRAMAR["pdc"]},
     {"n": "Xcaret Xailing", "c": "#ffd84a", "d": 45, "u": "https://www.xcaret.com/es/xailing/ferry-cozumel/", "ok": 0,
-     "cz": ["%02d:30" % h for h in range(7, 21)], "pdc": ["%02d:30" % h for h in range(8, 22)]},
+     # Cada hora a la media: 15 salidas por lado (Viator, válido abr 2026 - nov 2027, y la página de horarios de Xailing).
+     "cz": ["%02d:30" % h for h in range(6, 21)], "pdc": ["%02d:30" % h for h in range(7, 22)]},
     {"n": "Winjet", "c": "#2de2e6", "d": 40, "u": "https://winjet.mx/horarios/", "ok": 0,
      "cz": ["07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00", "21:00"],
      "pdc": ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "20:00", "22:00"]},
