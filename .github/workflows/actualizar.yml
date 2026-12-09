@@ -1,0 +1,30 @@
+name: Actualizar ferris
+
+on:
+  schedule:
+    - cron: "17 11 * * *"   # diario a las 6:17 a.m. de Cozumel (11:17 UTC)
+  workflow_dispatch:         # botón "Run workflow" para correrlo a mano
+  push:
+    paths: [".github/workflows/actualizar.yml", ".github/guardar.py"]
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Leer las fuentes
+        run: python3 -I actualizar.py
+      - name: Guardar si cambió
+        env:
+          ARCHIVO: ferris.json
+          IGNORAR: actualizado
+          MENSAJE: Ferris actualizados
+          FECHA: hoy
+        run: python3 -I .github/guardar.py
