@@ -19,9 +19,31 @@ if not nuevo:
 def limpio(d):
     return {k: v for k, v in d.items() if k not in ignorar}
 
+def subir(nota=""):
+    fecha = os.environ.get("FECHA", "hoy")
+    fecha = datetime.datetime.now(ZoneInfo("America/Cancun")).date().isoformat() if fecha == "hoy" else nuevo[fecha]
+    mensaje = f"{os.environ['MENSAJE']} {fecha}{nota}"
+    run("git", "config", "user.name", "github-actions[bot]")
+    run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    run("git", "add", archivo)
+    run("git", "commit", "-m", mensaje)
+    run("git", "push")
+    print("Subido:", mensaje)
+
 if limpio(viejo) == limpio(nuevo):
-    print("Sin cambios.")
-    run("git", "checkout", "--", archivo)
+    # REFRESCAR: clave con la hora de revisión. Aunque no cambie nada, se renueva una vez al día
+    # para que la guía sepa que los datos se revisaron y no muestre el aviso de "sin actualizar".
+    clave = os.environ.get("REFRESCAR")
+    try:
+        edad = (datetime.datetime.now(datetime.timezone.utc)
+                - datetime.datetime.fromisoformat(str(viejo[clave]).replace("Z", "+00:00"))).total_seconds()
+    except Exception:
+        edad = 0
+    if clave and edad > 20 * 3600:
+        subir(" (revisado, sin cambios)")
+    else:
+        print("Sin cambios.")
+        run("git", "checkout", "--", archivo)
     sys.exit(0)
 
 # Ferris: si una naviera confirmada pasa a "por confirmar", casi seguro falló la lectura.
@@ -33,12 +55,4 @@ if "ops" in nuevo:
         print("AVISO: no se pudo leer " + ", ".join(perdidas) + "; se conservan los datos anteriores.")
         sys.exit(0)
 
-fecha = os.environ.get("FECHA", "hoy")
-fecha = datetime.datetime.now(ZoneInfo("America/Cancun")).date().isoformat() if fecha == "hoy" else nuevo[fecha]
-mensaje = f"{os.environ['MENSAJE']} {fecha}"
-run("git", "config", "user.name", "github-actions[bot]")
-run("git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
-run("git", "add", archivo)
-run("git", "commit", "-m", mensaje)
-run("git", "push")
-print("Subido:", mensaje)
+subir()

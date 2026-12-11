@@ -27,4 +27,5 @@ jobs:
           IGNORAR: actualizado
           MENSAJE: Ferris actualizados
           FECHA: hoy
+          REFRESCAR: actualizado
         run: python3 -I .github/guardar.py
