@@ -30,7 +30,8 @@ if "ops" in nuevo:
     perdidas = [o["n"] for o in nuevo["ops"] if antes.get(o["n"]) and not o.get("ok")]
     if perdidas:
         run("git", "checkout", "--", archivo)
-        sys.exit("ERROR: no se pudo leer " + ", ".join(perdidas) + "; no se subió para no perder datos.")
+        print("AVISO: no se pudo leer " + ", ".join(perdidas) + "; se conservan los datos anteriores.")
+        sys.exit(0)
 
 fecha = os.environ.get("FECHA", "hoy")
 fecha = datetime.datetime.now(ZoneInfo("America/Cancun")).date().isoformat() if fecha == "hoy" else nuevo[fecha]
