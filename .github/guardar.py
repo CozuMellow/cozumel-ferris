@@ -30,16 +30,19 @@ def subir(nota=""):
     run("git", "push")
     print("Subido:", mensaje)
 
+def edad_horas(d):
+    """Horas desde la última revisión guardada (clave REFRESCAR); 0 si no hay clave."""
+    clave = os.environ.get("REFRESCAR")
+    try:
+        return (datetime.datetime.now(datetime.timezone.utc)
+                - datetime.datetime.fromisoformat(str(d[clave]).replace("Z", "+00:00"))).total_seconds() / 3600
+    except Exception:
+        return 0
+
 if limpio(viejo) == limpio(nuevo):
     # REFRESCAR: clave con la hora de revisión. Aunque no cambie nada, se renueva una vez al día
     # para que la guía sepa que los datos se revisaron y no muestre el aviso de "sin actualizar".
-    clave = os.environ.get("REFRESCAR")
-    try:
-        edad = (datetime.datetime.now(datetime.timezone.utc)
-                - datetime.datetime.fromisoformat(str(viejo[clave]).replace("Z", "+00:00"))).total_seconds()
-    except Exception:
-        edad = 0
-    if clave and edad > 20 * 3600:
+    if edad_horas(viejo) > 20:
         subir(" (revisado, sin cambios)")
     else:
         print("Sin cambios.")
@@ -47,12 +50,21 @@ if limpio(viejo) == limpio(nuevo):
     sys.exit(0)
 
 # Ferris: si una naviera confirmada pasa a "por confirmar", casi seguro falló la lectura.
+# Se conservan SOLO sus datos anteriores y se guarda lo demás (Winjet, la fecha de revisión).
+nota = ""
 if "ops" in nuevo:
-    antes = {o["n"]: o.get("ok") for o in viejo.get("ops", [])}
-    perdidas = [o["n"] for o in nuevo["ops"] if antes.get(o["n"]) and not o.get("ok")]
+    previas = {o["n"]: o for o in viejo.get("ops", [])}
+    perdidas = [o["n"] for o in nuevo["ops"] if previas.get(o["n"], {}).get("ok") and not o.get("ok")]
     if perdidas:
-        run("git", "checkout", "--", archivo)
-        print("AVISO: no se pudo leer " + ", ".join(perdidas) + "; se conservan los datos anteriores.")
-        sys.exit(0)
+        nuevo["ops"] = [previas[o["n"]] if o["n"] in perdidas else o for o in nuevo["ops"]]
+        with open(archivo, "w", encoding="utf-8") as fh:
+            json.dump(nuevo, fh, ensure_ascii=False, separators=(",", ":"))
+        # Aviso visible en el resumen de la ejecución en GitHub (no marca error).
+        print("::warning::No se pudo leer " + ", ".join(perdidas) + "; se conservan sus datos anteriores.")
+        nota = " (sin leer: " + ", ".join(perdidas) + ")"
+        if limpio(viejo) == limpio(nuevo) and edad_horas(viejo) <= 20:
+            print("Sin otros cambios.")
+            run("git", "checkout", "--", archivo)
+            sys.exit(0)
 
-subir()
+subir(nota)
