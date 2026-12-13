@@ -226,29 +226,25 @@ def revisar_ultramar():
     return False
 
 
-def probar_ultramar_rutas():
-    """Prueba (temporal): la página toma horarios y tarifas de su API en JSON; se deja en el
-    registro lo que devuelve, y las rutas de la página, para armar la lectura. No cambia datos."""
-    for nombre in ("departures", "fares"):
-        url = urllib.parse.urljoin(URL_ULTRAMAR_RUTAS, "/api/" + nombre)
-        try:
-            s = descargar(url)
-        except Exception as e:  # noqa: BLE001
-            print(f"PRUEBA api/{nombre}: no se pudo leer ({e})")
-            continue
-        print(f"PRUEBA api/{nombre}: {len(s)} caracteres")
-        try:
-            s = json.dumps(json.loads(s), ensure_ascii=False, indent=1)
-        except Exception:  # noqa: BLE001
-            pass
-        for i, l in enumerate(s.splitlines()[:400]):
-            print(f"  {nombre[:3]} {i:04d} {l[:160]}")
-    try:
-        h = descargar(URL_ULTRAMAR_RUTAS)
-        for m in sorted(set(re.findall(r'data-route=["\']([^"\']+)', h))):
-            print("  ruta en la página:", m)
-    except Exception as e:  # noqa: BLE001
-        print(f"PRUEBA rutas: {e}")
+def hora24(t):
+    """'8:30 am' -> '08:30'; '12:00 pm' -> '12:00'; '12:00 am' -> '00:00'."""
+    m = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?\s*", t, re.I)
+    if not m:
+        raise ValueError(f"hora rara en Ultramar: {t!r}")
+    h = int(m[1]) % 12 + (12 if m[3].lower() == "p" else 0)
+    return f"{h:02d}:{m[2]}"
+
+
+def leer_ultramar_horarios():
+    """(salidas_cozumel, salidas_playa) de la API que usa su página de rutas y horarios."""
+    datos = json.loads(descargar(urllib.parse.urljoin(URL_ULTRAMAR_RUTAS, "/api/departures")))
+    rutas = {d.get("route"): d.get("hoursList") or [] for d in datos.get("departures", [])}
+    cz = sorted({hora24(h) for h in rutas.get("cozumel-playa", [])})
+    pdc = sorted({hora24(h) for h in rutas.get("playa-cozumel", [])})
+    for lista in (cz, pdc):
+        if not (3 <= len(lista) <= 40):
+            raise ValueError(f"número de salidas raro en Ultramar: {len(lista)}")
+    return cz, pdc
 
 def generar(previo=None):
     """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
@@ -258,7 +254,18 @@ def generar(previo=None):
         ops.append(dict(anterior.get(ref["n"], ref)) if ref["n"] == "Winjet" else dict(ref))
     u = next(o for o in ops if o["n"] == "Ultramar")
     try:
-        if revisar_ultramar():
+        cz, pdc = leer_ultramar_horarios()
+        hoy = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-5))).date().isoformat()
+        prev = anterior.get("Ultramar", {})
+        u.update({"ok": 1, "fecha": hoy, "cz": cz, "pdc": pdc, "u": URL_ULTRAMAR_RUTAS,
+                  "tar": prev.get("tar") or ULTRAMAR["tar"], "san": prev.get("san", ULTRAMAR["san"])})
+        print(f"Ultramar {hoy}: {len(cz)} salidas de Cozumel, {len(pdc)} de Playa del Carmen (página de rutas)")
+    except Exception as e:  # noqa: BLE001
+        print(f"AVISO Ultramar horarios (página de rutas): {e}; se revisa la imagen de la página anterior")
+    try:
+        if u.get("ok"):
+            pass
+        elif revisar_ultramar():
             u.update({"ok": 1, "fecha": ULTRAMAR["mes"], "tar": u.get("tar") or ULTRAMAR["tar"], "san": ULTRAMAR["san"]})
             print(f"Ultramar: la imagen de horarios no cambió (transcrita para {ULTRAMAR['mes']})")
         else:
@@ -287,7 +294,6 @@ def generar(previo=None):
         print(f"Winjet tarifas: adulto ${filas[0][2]}, saneamiento {san}")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Winjet tarifas: {e}; se conservan las anteriores")
-    probar_ultramar_rutas()
     return {"ops": ops}
 
 

@@ -5,9 +5,9 @@ Datos públicos que usa la guía **Cozumel Like a Local** (CozuMellow) en su her
 - `ferris.json`: horarios y tarifas de Winjet, Ultramar y Xcaret Xailing.
 - `actualizar.py`: programa que actualiza `ferris.json`.
   - **Winjet**: se lee a diario de su página oficial ([horarios](https://winjet.mx/horarios/) y [tarifas](https://winjet.mx/tarifas/)).
-  - **Ultramar**: horario transcrito de la imagen oficial de su página; cada día se revisa que la imagen no haya cambiado
-    (si cambió, queda `"ok": 0` = por confirmar y aparece «AVISO Ultramar»: hay que transcribir la nueva en `actualizar.py`).
-    Tarifas: de su página de tarifas.
+  - **Ultramar**: horarios de la API que usa su página de rutas y horarios
+    (https://ultramar.ga.com.mx/info/es/rutas-y-horarios.html), porque www.ultramarferry.com da error desde el 11 dic 2026.
+    Si esa página falla, se revisa la imagen oficial de la página anterior. Tarifas: se conservan las últimas confirmadas.
   - **Xcaret Xailing**: horario de referencia (`"ok": 0`); su página bloquea las lecturas desde servidores.
   - Si una fuente falla, se conservan los datos anteriores.
 
