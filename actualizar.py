@@ -227,18 +227,28 @@ def revisar_ultramar():
 
 
 def probar_ultramar_rutas():
-    """Prueba (temporal): la página arma horarios y tarifas con JavaScript; se dejan en el registro
-    los archivos de su API para saber de dónde salen los datos. No cambia datos."""
-    for nombre in ("index.js", "departures-api.js", "fares-api.js"):
-        url = urllib.parse.urljoin(URL_ULTRAMAR_RUTAS, "../js/api/" + nombre)
+    """Prueba (temporal): la página toma horarios y tarifas de su API en JSON; se deja en el
+    registro lo que devuelve, y las rutas de la página, para armar la lectura. No cambia datos."""
+    for nombre in ("departures", "fares"):
+        url = urllib.parse.urljoin(URL_ULTRAMAR_RUTAS, "/api/" + nombre)
         try:
             s = descargar(url)
         except Exception as e:  # noqa: BLE001
-            print(f"PRUEBA {nombre}: no se pudo leer ({e})")
+            print(f"PRUEBA api/{nombre}: no se pudo leer ({e})")
             continue
-        print(f"PRUEBA {nombre}: {len(s)} caracteres")
-        for i, l in enumerate(s.splitlines()[:250]):
+        print(f"PRUEBA api/{nombre}: {len(s)} caracteres")
+        try:
+            s = json.dumps(json.loads(s), ensure_ascii=False, indent=1)
+        except Exception:  # noqa: BLE001
+            pass
+        for i, l in enumerate(s.splitlines()[:400]):
             print(f"  {nombre[:3]} {i:04d} {l[:160]}")
+    try:
+        h = descargar(URL_ULTRAMAR_RUTAS)
+        for m in sorted(set(re.findall(r'data-route=["\']([^"\']+)', h))):
+            print("  ruta en la página:", m)
+    except Exception as e:  # noqa: BLE001
+        print(f"PRUEBA rutas: {e}")
 
 def generar(previo=None):
     """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
