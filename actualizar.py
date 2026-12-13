@@ -30,11 +30,15 @@ URL_WINJET_TARIFAS = "https://winjet.mx/tarifas/"
 # si Ultramar cambia la imagen, el horario pasa a "por confirmar" hasta transcribir la nueva.
 URL_ULTRAMAR = "https://www.ultramarferry.com/es"
 URL_ULTRAMAR_TARIFAS = "https://www.ultramarferry.com/es/tarifas"
+# Página de rutas y horarios que sí abre desde dic 2026 (www.ultramarferry.com da error desde el 11 dic).
+URL_ULTRAMAR_RUTAS = "https://ultramar.ga.com.mx/info/es/rutas-y-horarios.html"
 ULTRAMAR = {
     "imagen_sha256": "12ba652fe1263b13aa4281b5dca6b702ae644c7876cf36ccc0ab5b00622482d2",  # img/slider/CZ.jpg,
     "mes": "2026-12",
-    "cz": ["08:00", "09:00", "10:00", "12:00", "14:00", "14:30", "16:00", "18:00", "20:00"],
-    "pdc": ["09:00", "10:00", "11:00", "13:00", "15:00", "15:30", "17:00", "19:00", "21:00"],
+    # Horario de la página de rutas y horarios (ultramar.ga.com.mx), revisado el 12 dic 2026.
+    "cz": ["07:00", "10:00", "11:00", "12:00"] + ["%02d:00" % h for h in range(13, 22)],
+    "pdc": ["08:30", "09:00", "09:30", "10:00"] + ["%02d:00" % h for h in range(13, 20)]
+           + ["19:30", "20:00", "21:00", "22:00", "23:00"],
     # Tarifas de la misma imagen (pesos): [es, en, sencillo, redondo]; san = derecho de saneamiento (no incluido).
     "tar": [["Primera clase", "First class", 450, 900],
             ["Regular · adulto", "Regular · adult", 420, 840],
@@ -222,6 +226,22 @@ def revisar_ultramar():
     return False
 
 
+def probar_ultramar_rutas():
+    """Prueba (temporal): lee la página de rutas y horarios y deja en el registro lo que ve, sin cambiar datos."""
+    try:
+        s = descargar(URL_ULTRAMAR_RUTAS)
+    except Exception as e:  # noqa: BLE001
+        print(f"PRUEBA Ultramar rutas: no se pudo leer ({e})")
+        return
+    print(f"PRUEBA Ultramar rutas: {len(s)} caracteres; '8:30' en el HTML: {'8:30' in s}; scripts: {s.count('<script')}")
+    s2 = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", s, flags=re.S)
+    lineas = [l.strip() for l in html.unescape(re.sub(r"<[^>]+>", "\n", s2)).split("\n") if l.strip()]
+    for i, l in enumerate(lineas[:400]):
+        print(f"  {i:04d} {l[:100]}")
+    for m in sorted(set(re.findall(r'(?:src|href)="([^"]+\.(?:js|json)[^"]*)"', s)))[:30]:
+        print("  recurso:", m[:150])
+
+
 def generar(previo=None):
     """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
     anterior = {o["n"]: o for o in (previo or {}).get("ops", [])}
@@ -259,6 +279,7 @@ def generar(previo=None):
         print(f"Winjet tarifas: adulto ${filas[0][2]}, saneamiento {san}")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Winjet tarifas: {e}; se conservan las anteriores")
+    probar_ultramar_rutas()
     return {"ops": ops}
 
 

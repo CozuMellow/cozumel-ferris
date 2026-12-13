@@ -56,7 +56,13 @@ if "ops" in nuevo:
     previas = {o["n"]: o for o in viejo.get("ops", [])}
     perdidas = [o["n"] for o in nuevo["ops"] if previas.get(o["n"], {}).get("ok") and not o.get("ok")]
     if perdidas:
-        nuevo["ops"] = [previas[o["n"]] if o["n"] in perdidas else o for o in nuevo["ops"]]
+        mes = datetime.datetime.now(ZoneInfo("America/Cancun")).strftime("%Y-%m")
+
+        def conservar(o):  # datos anteriores; si son de otro mes, ya no se muestran como confirmados
+            v = previas[o["n"]]
+            return v if str(v.get("fecha", ""))[:7] == mes else dict(v, ok=0)
+
+        nuevo["ops"] = [conservar(o) if o["n"] in perdidas else o for o in nuevo["ops"]]
         with open(archivo, "w", encoding="utf-8") as fh:
             json.dump(nuevo, fh, ensure_ascii=False, separators=(",", ":"))
         # Aviso visible en el resumen de la ejecución en GitHub (no marca error).
