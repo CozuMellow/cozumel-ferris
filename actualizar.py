@@ -227,20 +227,18 @@ def revisar_ultramar():
 
 
 def probar_ultramar_rutas():
-    """Prueba (temporal): lee la página de rutas y horarios y deja en el registro lo que ve, sin cambiar datos."""
-    try:
-        s = descargar(URL_ULTRAMAR_RUTAS)
-    except Exception as e:  # noqa: BLE001
-        print(f"PRUEBA Ultramar rutas: no se pudo leer ({e})")
-        return
-    print(f"PRUEBA Ultramar rutas: {len(s)} caracteres; '8:30' en el HTML: {'8:30' in s}; scripts: {s.count('<script')}")
-    s2 = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", s, flags=re.S)
-    lineas = [l.strip() for l in html.unescape(re.sub(r"<[^>]+>", "\n", s2)).split("\n") if l.strip()]
-    for i, l in enumerate(lineas[:400]):
-        print(f"  {i:04d} {l[:100]}")
-    for m in sorted(set(re.findall(r'(?:src|href)="([^"]+\.(?:js|json)[^"]*)"', s)))[:30]:
-        print("  recurso:", m[:150])
-
+    """Prueba (temporal): la página arma horarios y tarifas con JavaScript; se dejan en el registro
+    los archivos de su API para saber de dónde salen los datos. No cambia datos."""
+    for nombre in ("index.js", "departures-api.js", "fares-api.js"):
+        url = urllib.parse.urljoin(URL_ULTRAMAR_RUTAS, "../js/api/" + nombre)
+        try:
+            s = descargar(url)
+        except Exception as e:  # noqa: BLE001
+            print(f"PRUEBA {nombre}: no se pudo leer ({e})")
+            continue
+        print(f"PRUEBA {nombre}: {len(s)} caracteres")
+        for i, l in enumerate(s.splitlines()[:250]):
+            print(f"  {nombre[:3]} {i:04d} {l[:160]}")
 
 def generar(previo=None):
     """Devuelve {"fecha_winjet": ..., "ops": [...]}; previo = lo que había antes (o None)."""
