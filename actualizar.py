@@ -94,50 +94,73 @@ def leer_winjet():
 
 
 def leer_winjet_tarifas():
-    """Tarifas visibles de https://winjet.mx/tarifas/ (pesos): (filas, saneamiento)."""
+    """Tarifas visibles de https://winjet.mx/tarifas/ (pesos): (filas, saneamiento).
+
+    Formato de dic 2026: Tarifas regulares y Plan Quintana Roo traen tres precios por fila
+    (sencillo desde Cozumel, sencillo desde Playa del Carmen con DSA, redondo); Plan Local,
+    Discapacitados e INAPAM traen dos (sencillo, redondo). Cada fila se comprueba con sus
+    sumas; si algo no cuadra se lanza error y se conservan las tarifas anteriores.
+    """
     s = descargar(URL_WINJET_TARIFAS)
     s = re.sub(r"<(script|style)[^>]*>.*?</\1>", "", s, flags=re.S)
     lineas = [l.strip() for l in html.unescape(re.sub(r"<[^>]+>", "\n", s)).split("\n") if l.strip()]
-    may = [l.upper() for l in lineas]
+    norm = [re.sub(r"[\s*]+", " ", l).strip().upper() for l in lineas]
+    precio = lambda l: re.fullmatch(r"\$\s*([\d,]+(?:\.\d+)?)\s*MXN", l)
+    try:
+        def buscar(etq, desde=0):
+            return norm.index(etq, desde)
 
-    def buscar(etq, desde):
-        return may.index(etq, desde)
+        def precios(i, n):
+            """Los precios en pesos que siguen a la etiqueta de la línea i, hasta la siguiente etiqueta."""
+            v = []
+            for j in range(i + 1, min(i + 16, len(lineas))):
+                m = precio(lineas[j])
+                if m:
+                    v.append(float(m[1].replace(",", "")))
+                elif norm[j] in ("ADULTO", "MENOR", "ADULTOS", "MENORES") and v:
+                    break
+            if len(v) < n:
+                raise ValueError(f"esperaba {n} precios después de {lineas[i]!r} y hallé {v}")
+            return v[:n]
 
-    def par(i):  # los dos primeros precios en pesos después de la línea i: sencillo, redondo
-        v = []
-        for l in lineas[i + 1:i + 12]:
-            m = re.fullmatch(r"\$\s*([\d,]+(?:\.\d+)?)\s*MXN", l)
-            if m:
-                v.append(int(float(m[1].replace(",", ""))))
-                if len(v) == 2:
-                    return v
-        raise ValueError("no encontré los precios después de " + lineas[i])
+        def tres(i, quien):  # sencillo Cozumel, sencillo Playa (con DSA), redondo = suma de los dos
+            cz, pdc, rd = precios(i, 3)
+            if not (20 <= cz <= 3000 and cz <= pdc <= cz + 60 and abs(cz + pdc - rd) <= 1):
+                raise ValueError(f"precios que no cuadran en {quien}: {cz}, {pdc}, {rd}")
+            return [int(cz), int(rd)]
 
-    # Tarjetas de la página (dic 2026): Tarifas Regulares, Plan Quintana Roo, Plan Local, Discapacitados, INAPAM.
-    r = buscar("TARIFAS REGULARES", 0)
-    fin = buscar("SANEAMIENTO (DSA)", r)
-    ra = buscar("ADULTO", r)
-    q = buscar("PLAN QUINTANA ROO", ra)
-    pl = buscar("PLAN LOCAL", q)
-    pla = buscar("ADULTO", pl)
-    d = buscar("DISCAPACITADOS", pla)
-    ina = buscar("INAPAM", d)
-    if ina > fin:
-        raise ValueError("las tarjetas de tarifas no están en el orden esperado")
-    filas = [["Adulto", "Adult"] + par(ra),
-             ["Niño", "Child"] + par(buscar("MENOR", ra)),
-             ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + par(buscar("ADULTO", q)),
-             ["Residente Q. Roo · niño", "Q. Roo resident · child"] + par(buscar("MENOR", buscar("ADULTO", q))),
-             ["Plan Local · adulto", "Local plan · adult"] + par(pla),
-             ["Plan Local · niño", "Local plan · child"] + par(buscar("MENOR", pla)),
-             ["♿ Discapacidad", "♿ Disability"] + par(d),
-             ["INAPAM", "INAPAM (Mexican seniors)"] + par(ina)]
-    for f in filas:
-        if not (20 <= f[2] <= 3000 and f[2] < f[3] <= 2 * f[2] + 1):
-            raise ValueError(f"precio raro en Winjet: {f}")
-    m = re.search(r"Derecho de Saneamiento \(DSA\)\s*\$\s*([\d.]+)", " ".join(lineas))
-    san = float(m[1]) if m and 5 < float(m[1]) < 200 else None
-    return filas, san
+        def dos(i, quien):  # sencillo, redondo
+            se, rd = precios(i, 2)
+            if not (20 <= se <= 3000 and se < rd <= 2 * se + 1):
+                raise ValueError(f"precios que no cuadran en {quien}: {se}, {rd}")
+            return [int(se), int(rd)]
+
+        menor = lambda i: next(j for j in range(i + 1, len(norm)) if norm[j] in ("MENOR", "MENORES"))
+        adulto = lambda i: next(j for j in range(i + 1, len(norm)) if norm[j] in ("ADULTO", "ADULTOS"))
+        r, q = buscar("TARIFAS REGULARES"), buscar("PLAN QUINTANA ROO")
+        pl, d, ina = buscar("PLAN LOCAL"), buscar("DISCAPACITADOS"), buscar("INAPAM")
+        ra, qa, pla = adulto(r), adulto(q), adulto(pl)
+        filas = [["Adulto", "Adult"] + tres(ra, "regular adulto"),
+                 ["Niño", "Child"] + tres(menor(ra), "regular menor"),
+                 ["Residente Q. Roo · adulto", "Q. Roo resident · adult"] + tres(qa, "Q. Roo adulto"),
+                 ["Residente Q. Roo · niño", "Q. Roo resident · child"] + tres(menor(qa), "Q. Roo menor"),
+                 ["Plan Local · adulto", "Local plan · adult"] + dos(pla, "Plan Local adulto"),
+                 ["Plan Local · niño", "Local plan · child"] + dos(menor(pla), "Plan Local menor"),
+                 ["♿ Discapacidad", "♿ Disability"] + dos(d, "Discapacitados"),
+                 ["INAPAM", "INAPAM (Mexican seniors)"] + dos(ina, "INAPAM")]
+        san = None
+        if "SANEAMIENTO (DSA)" in norm:
+            v = [float(m[1]) for l in lineas[buscar("SANEAMIENTO (DSA)") + 1:][:8] if (m := precio(l))]
+            san = v[0] if v and 5 < v[0] < 200 else None
+        return filas, san
+    except Exception:
+        # Deja en el registro de GitHub las líneas útiles de la página, para ajustar la lectura.
+        print("Winjet tarifas, líneas de la página:")
+        for i, (l, n) in enumerate(zip(lineas, norm)):
+            if precio(l) or n in ("ADULTO", "MENOR", "ADULTOS", "MENORES") or "TARIFA" in n or "PLAN" in n \
+                    or n in ("DISCAPACITADOS", "INAPAM") or "SANEAMIENTO" in n or "SENCILLO" in n or "REDONDO" in n:
+                print(f"  {i:04d} {l[:100]}")
+        raise
 
 
 def leer_ultramar_tarifas():
@@ -229,7 +252,7 @@ def generar(previo=None):
     try:
         filas, san = leer_winjet_tarifas()
         w = next(o for o in ops if o["n"] == "Winjet")
-        w.update({"tar": filas, "san": san})
+        w.update({"tar": filas} | ({"san": san} if san else {}))
         print(f"Winjet tarifas: adulto ${filas[0][2]}, saneamiento {san}")
     except Exception as e:  # noqa: BLE001
         print(f"AVISO Winjet tarifas: {e}; se conservan las anteriores")
