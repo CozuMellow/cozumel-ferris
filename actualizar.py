@@ -137,8 +137,11 @@ def leer_winjet_tarifas():
 
         menor = lambda i: next(j for j in range(i + 1, len(norm)) if norm[j] in ("MENOR", "MENORES"))
         adulto = lambda i: next(j for j in range(i + 1, len(norm)) if norm[j] in ("ADULTO", "ADULTOS"))
-        r, q = buscar("TARIFAS REGULARES"), buscar("PLAN QUINTANA ROO")
-        pl, d, ina = buscar("PLAN LOCAL"), buscar("DISCAPACITADOS"), buscar("INAPAM")
+        # La página trae antes un bloque "Tarifas de Promoción" con las mismas tarjetas;
+        # se leen las de la sección "Tarifas regulares", que viene después.
+        r = buscar("TARIFAS REGULARES")
+        q, pl = buscar("PLAN QUINTANA ROO", r), buscar("PLAN LOCAL", r)
+        d, ina = buscar("DISCAPACITADOS", r), buscar("INAPAM", r)
         ra, qa, pla = adulto(r), adulto(q), adulto(pl)
         filas = [["Adulto", "Adult"] + tres(ra, "regular adulto"),
                  ["Niño", "Child"] + tres(menor(ra), "regular menor"),
